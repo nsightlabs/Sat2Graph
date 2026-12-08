@@ -91,11 +91,11 @@ class Sat2GraphModel():
 			self.l2loss_grad = tf.gradients(self.loss, tf.compat.v1.trainable_variables())
 			self.l2loss_grad_max = tf.reduce_max(self.l2loss_grad[0])
 			#self.train_op = tf.train.AdamOptimizer(learning_rate=self.lr).apply_gradients(zip(self.l2loss_grad, tf.compat.v1.trainable_variables()))
-			self.train_op = tf.train.AdamOptimizer(learning_rate=self.lr).minimize(self.loss)
+			self.train_op = tf.compat.v1.train.AdamOptimizer(learning_rate=self.lr).minimize(self.loss)
 
 
-		self.sess.run(tf.global_variables_initializer())
-		self.saver = tf.train.Saver(max_to_keep=10)
+		self.sess.run(tf.compat.v1.global_variables_initializer())
+		self.saver = tf.compat.v1.train.Saver(max_to_keep=10)
 
 		self.summary_loss = []
 		
@@ -107,7 +107,7 @@ class Sat2GraphModel():
 		self.summary_loss.append(tf.summary.scalar('loss/train', self.train_loss))
 		self.summary_loss.append(tf.summary.scalar('grad/l2', self.l2_grad))
 
-		self.merged_summary = tf.summary.merge_all()
+		self.merged_summary = tf.compat.v1.summary.merge_all()
 
 
 	def class_reduce_block(self, x, in_ch, out_ch, name, resnet_step = 0, k = 3):
