@@ -70,6 +70,8 @@ parser.add_argument('-channel', action='store', dest='channel', type=int,
 
 parser.add_argument('-mode', action='store', dest='mode', type=str,
                     help='mode [train][test][validate]', required =False, default="train")
+parser.add_argument('--test_ids', nargs='+', type=int, default=[],
+					help='List of test IDs for testing mode')
 
 args = parser.parse_args()
 
@@ -139,7 +141,10 @@ with tf.compat.v1.Session(config=tf.compat.v1.ConfigProto(gpu_options=gpu_option
 
 			if x % 20 == 8:
 				indrange_test.append(x)
-
+    
+		if args.test_ids and args.mode == "test":
+			indrange_test = args.test_ids
+   
 		print("training set", indrange_train)
 		print("testing set", indrange_test)
 		print("validation set", indrange_validation)
