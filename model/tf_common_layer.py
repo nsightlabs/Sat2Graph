@@ -2,7 +2,7 @@ import numpy as np
 import tensorflow as tf
 # import tflearn
 # from tensorflow.contrib.layers.python.layers import batch_norm
-from tf_slim import batch_norm
+import tf_slim as slim
 # import tensorflow.contrib as tf_contrib
 
 
@@ -99,14 +99,14 @@ def create_conv_layer(name, input_tensor, in_channels, out_channels, is_training
 		#n = batch_norm(s, decay = 0.99, center=True, scale=True, updates_collections=None, is_training=is_training, epsilon=0.01)
 		# fused = False
 		#n = batch_norm(s, decay = 0.99, center=True, scale=True, updates_collections=None, is_training=is_training, scope = name, fused = False)
-		# n = batch_norm(s, decay = 0.99, center=True, scale=True, updates_collections=None, is_training=is_training, fused = False)
-		print(s)
-		print(s.get_shape())
-		n = tf.keras.layers.BatchNormalization(
-			momentum=0.99,
-			center=True,
-			scale=True
-		)(s, training=is_training)
+		n = slim.batch_norm(s, decay = 0.99, center=True, scale=True, updates_collections=None, is_training=is_training, fused = False)
+		# print(s)
+		# print(s.get_shape())
+		# n = tf.keras.layers.BatchNormalization(
+		# 	momentum=0.99,
+		# 	center=True,
+		# 	scale=True,
+		# )(s, training=is_training)
 
 		# remove 'scope = name' to support old checkpoints. 
 
