@@ -145,10 +145,14 @@ def batch_norm(x, is_training=True, scope='batch_norm'):
     #                                    decay=0.99, epsilon=1e-05,
     #                                    center=True, scale=True, updates_collections=None,
     #                                    is_training=is_training, scope=scope, fused = False)
-     return slim.batch_norm(x,
-                    decay=0.99, epsilon=1e-05,
-                    center=True, scale=True, updates_collections=None,
-                    is_training=is_training, scope=scope, fused = False)
+    #  return slim.batch_norm(x,
+    #                 decay=0.99, epsilon=1e-05,
+    #                 center=True, scale=True, updates_collections=None,
+    #                 is_training=is_training, scope=scope, fused = False)
+    return tf.keras.layers.BatchNormalization(
+                momentum=0.99,
+                center=True,
+                scale=True)(x, training=is_training)
 
 ##################################################################################
 # Loss function
