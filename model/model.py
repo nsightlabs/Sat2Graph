@@ -205,7 +205,7 @@ class Sat2GraphModel():
 		#keypoint_prob_loss = tf.reduce_sum(tf.losses.softmax_cross_entropy(keypoint_prob_target, keypoint_prob_output, reduction=tf.losses.Reduction.NONE))
 
 
-		keypoint_prob_loss = tf.reduce_mean(tf.losses.softmax_cross_entropy(keypoint_prob_target, keypoint_prob_output))
+		keypoint_prob_loss = tf.reduce_mean(tf.compat.v1.losses.softmax_cross_entropy(keypoint_prob_target, keypoint_prob_output))
 
 		# direction prob loss
 		direction_prob_loss = 0
@@ -217,7 +217,7 @@ class Sat2GraphModel():
 			#direction_prob_loss += tf.reduce_mean(tf.multiply((self.input_seg_gt+0.5), tf.losses.softmax_cross_entropy(prob_target, prob_output)))
 
 			# only at key points! 
-			direction_prob_loss += tf.reduce_mean(tf.multiply((soft_mask2), tf.losses.softmax_cross_entropy(prob_target, prob_output, reduction=tf.losses.Reduction.NONE)))
+			direction_prob_loss += tf.reduce_mean(tf.multiply((soft_mask2), tf.compat.v1.losses.softmax_cross_entropy(prob_target, prob_output, reduction=tf.losses.Reduction.NONE)))
 
 		direction_prob_loss /= MAX_DEGREE
 
@@ -238,7 +238,7 @@ class Sat2GraphModel():
 
 		if self.joint_with_seg:
 
-			seg_loss = tf.reduce_mean(tf.losses.softmax_cross_entropy(self.input_seg_gt_target, tf.concat([imagegraph_outputs[2+MAX_DEGREE*4], imagegraph_outputs[2+MAX_DEGREE*4+1]], axis=3)))
+			seg_loss = tf.reduce_mean(tf.compat.v1.losses.softmax_cross_entropy(self.input_seg_gt_target, tf.concat([imagegraph_outputs[2+MAX_DEGREE*4], imagegraph_outputs[2+MAX_DEGREE*4+1]], axis=3)))
 
 			return keypoint_prob_loss, direction_prob_loss*10.0, direction_vector_loss * 1000.0 , seg_loss * 0.1
 		
