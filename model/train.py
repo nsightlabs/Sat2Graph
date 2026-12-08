@@ -72,6 +72,8 @@ parser.add_argument('-mode', action='store', dest='mode', type=str,
                     help='mode [train][test][validate]', required =False, default="train")
 parser.add_argument('-test_ids', nargs='+', type=int, default=[],
 					help='List of test IDs for testing mode')
+parser.add_argument('-n_imgs', type=int, default=180,
+					help='Number of images to use for training/testing')
 
 args = parser.parse_args()
 
@@ -129,7 +131,7 @@ with tf.compat.v1.Session(config=tf.compat.v1.ConfigProto(gpu_options=gpu_option
 		indrange_test = []
 		indrange_validation = []
 
-		for x in range(180):
+		for x in range(args.n_imgs):
 			if x % 10 < 8 :
 				indrange_train.append(x)
 
