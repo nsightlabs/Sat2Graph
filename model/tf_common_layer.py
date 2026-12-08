@@ -108,7 +108,7 @@ def create_conv_layer(name, input_tensor, in_channels, out_channels, is_training
 			momentum=0.99,
 			center=True,
 			scale=True,
-		)(s, training=is_training)
+		)(s, training=True)
 
 		# remove 'scope = name' to support old checkpoints. 
 
