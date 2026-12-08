@@ -99,15 +99,15 @@ def create_conv_layer(name, input_tensor, in_channels, out_channels, is_training
 		#n = batch_norm(s, decay = 0.99, center=True, scale=True, updates_collections=None, is_training=is_training, epsilon=0.01)
 		# fused = False
 		#n = batch_norm(s, decay = 0.99, center=True, scale=True, updates_collections=None, is_training=is_training, scope = name, fused = False)
-		n = slim.batch_norm(s, decay = 0.99, center=True, scale=True, updates_collections=None, is_training=is_training, fused = False)
+		# n = slim.batch_norm(s, decay = 0.99, center=True, scale=True, updates_collections=None, is_training=is_training, fused = False)
 		print("s shape:", s.shape)
 		print("s static shape:", s.get_shape())
 		print("s:", s)
-		# n = tf.keras.layers.BatchNormalization(
-		# 	momentum=0.99,
-		# 	center=True,
-		# 	scale=True,
-		# )(s, training=is_training)
+		n = tf.keras.layers.BatchNormalization(
+			momentum=0.99,
+			center=True,
+			scale=True,
+		)(s, training=is_training)
 
 		# remove 'scope = name' to support old checkpoints. 
 
