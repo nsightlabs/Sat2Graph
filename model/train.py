@@ -192,14 +192,14 @@ with tf.compat.v1.Session(config=tf.compat.v1.ConfigProto(gpu_options=gpu_option
 				gt_vector = np.pad(gt_vector, ((0,0),(32,32),(32,32),(0,0)), 'constant')
 				gt_prob = np.pad(gt_prob,((0,0),(32,32),(32,32),(0,0)), 'constant')
 				
-				for x in range(0,352*6-176-88,176/2):
+				for x in range(0,352*6-176-88,176//2):
 					
-					progress = x/88
+					progress = x//88
 
 					sys.stdout.write("\rProcessing Tile %d ...  "%tile_id + ">>" * progress + "--" * (20-progress))
 					sys.stdout.flush()
 
-					for y in range(0,352*6-176-88,176/2):
+					for y in range(0,352*6-176-88,176//2):
 
 						alloutputs  = model.Evaluate(input_sat[:,x:x+image_size, y:y+image_size,:], gt_prob[:,x:x+image_size, y:y+image_size,:], gt_vector[:,x:x+image_size, y:y+image_size,:], gt_seg)
 						_output = alloutputs[1]
