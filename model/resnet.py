@@ -152,7 +152,7 @@ def batch_norm(x, is_training=True, scope='batch_norm'):
     return tf.keras.layers.BatchNormalization(
                 momentum=0.99,
                 center=True,
-                scale=True)(x, training=is_training)
+                scale=True)(x, training=True)
 
 ##################################################################################
 # Loss function
