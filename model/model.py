@@ -43,8 +43,8 @@ class Sat2GraphModel():
 
 		self.target_prob = tf.compat.v1.placeholder(tf.float32, shape = [self.batchsize, self.image_size, self.image_size, 2 * (MAX_DEGREE + 1)])
 		# self.target_prob = tf.keras.Input(shape=(self.image_size, self.image_size, 2 * (MAX_DEGREE + 1)), batch_size=self.batchsize, name="target_prob")
+		self.target_vector = tf.compat.v1.placeholder(tf.float32, shape = [self.batchsize, self.image_size, self.image_size, 2 * (MAX_DEGREE)])
 		# self.target_vector = tf.keras.Input(shape=(self.image_size, self.image_size, 2 * (MAX_DEGREE)), batch_size=self.batchsize, name="target_vector")
-		self.target_vector = tf.keras.Input(shape=(self.image_size, self.image_size, 2 * (MAX_DEGREE)), batch_size=self.batchsize, name="target_vector")
 
 		self.np_mask = np.ones((self.batchsize,self.image_size, self.image_size,1))
 		self.np_mask[:,32:self.image_size-32,32:self.image_size-32,:] =0.0 
