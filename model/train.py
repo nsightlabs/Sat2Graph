@@ -346,7 +346,7 @@ with tf.compat.v1.Session(config=tf.compat.v1.ConfigProto(gpu_options=gpu_option
 			if step % 1000 == 0 or (step < 1000 and step % 200 == 0):
 				test_loss = 0
 
-				for j in range(-1,test_size/batch_size):
+				for j in range(-1,test_size//batch_size):
 					if j >= 0:
 						input_sat, gt_prob, gt_vector, gt_seg = validation_data[j][0], validation_data[j][1], validation_data[j][2], validation_data[j][3]
 					if j == 0:
