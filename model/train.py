@@ -70,7 +70,7 @@ parser.add_argument('-channel', action='store', dest='channel', type=int,
 
 parser.add_argument('-mode', action='store', dest='mode', type=str,
                     help='mode [train][test][validate]', required =False, default="train")
-parser.add_argument('--test_ids', nargs='+', type=int, default=[],
+parser.add_argument('-test_ids', nargs='+', type=int, default=[],
 					help='List of test IDs for testing mode')
 
 args = parser.parse_args()
