@@ -103,9 +103,9 @@ class Sat2GraphModel():
 		self.train_loss =  tf.compat.v1.placeholder(tf.float32)
 		self.l2_grad = tf.compat.v1.placeholder(tf.float32)
 
-		self.summary_loss.append(tf.summary.scalar('loss/test', self.test_loss))
-		self.summary_loss.append(tf.summary.scalar('loss/train', self.train_loss))
-		self.summary_loss.append(tf.summary.scalar('grad/l2', self.l2_grad))
+		self.summary_loss.append(tf.compat.v1.summary.scalar('loss/test', self.test_loss))
+		self.summary_loss.append(tf.compat.v1.summary.scalar('loss/train', self.train_loss))
+		self.summary_loss.append(tf.compat.v1.summary.scalar('grad/l2', self.l2_grad))
 
 		self.merged_summary = tf.compat.v1.summary.merge_all()
 
