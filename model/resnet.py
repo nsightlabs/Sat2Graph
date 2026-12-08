@@ -11,7 +11,7 @@ import tf_slim as slim
 # weight_init = tf_contrib.layers.variance_scaling_initializer()
 # weight_regularizer = tf_contrib.layers.l2_regularizer(0.0001)
 weight_init = tf.keras.initializers.VarianceScaling()
-weight_regularizer = tf.keras.regularizers.get('l2')(0.0001)
+weight_regularizer = tf.keras.regularizers.L2(l2=0.0001)
 
 #weight_regularizer = tf_contrib.layers.l2_regularizer(0.000001)
 
