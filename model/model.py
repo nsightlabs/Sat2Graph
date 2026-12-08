@@ -34,20 +34,26 @@ class Sat2GraphModel():
 		self.batchsize = batchsize
 		self.resnet_step = resnet_step
 
-		self.input_sat = tf.compat.v1.placeholder(tf.float32, shape = [self.batchsize, self.image_size, self.image_size, self.image_ch], name="input")
+		# self.input_sat = tf.compat.v1.placeholder(tf.float32, shape = [self.batchsize, self.image_size, self.image_size, self.image_ch], name="input")
+		self.input_sat = tf.keras.Input(shape=(self.image_size, self.image_size, self.image_ch), batch_size=self.batchsize, name="input")
 
-		self.input_seg_gt = tf.compat.v1.placeholder(tf.float32, shape = [self.batchsize, self.image_size, self.image_size, 1])
+		# self.input_seg_gt = tf.compat.v1.placeholder(tf.float32, shape = [self.batchsize, self.image_size, self.image_size, 1])
+		self.input_seg_gt = tf.keras.Input(shape=(self.image_size, self.image_size, 1), batch_size=self.batchsize, name="input_seg_gt")
 		self.input_seg_gt_target = tf.concat([self.input_seg_gt+0.5, 0.5 - self.input_seg_gt], axis=3)
 
-		self.target_prob = tf.compat.v1.placeholder(tf.float32, shape = [self.batchsize, self.image_size, self.image_size, 2 * (MAX_DEGREE + 1)])
-		self.target_vector = tf.compat.v1.placeholder(tf.float32, shape = [self.batchsize, self.image_size, self.image_size, 2 * (MAX_DEGREE)])
+		# self.target_prob = tf.compat.v1.placeholder(tf.float32, shape = [self.batchsize, self.image_size, self.image_size, 2 * (MAX_DEGREE + 1)])
+		self.target_prob = tf.keras.Input(shape=(self.image_size, self.image_size, 2 * (MAX_DEGREE + 1)), batch_size=self.batchsize, name="target_prob")
+		# self.target_vector = tf.keras.Input(shape=(self.image_size, self.image_size, 2 * (MAX_DEGREE)), batch_size=self.batchsize, name="target_vector")
+		self.target_vector = tf.keras.Input(shape=(self.image_size, self.image_size, 2 * (MAX_DEGREE)), batch_size=self.batchsize, name="target_vector")
 
 		self.np_mask = np.ones((self.batchsize,self.image_size, self.image_size,1))
 		self.np_mask[:,32:self.image_size-32,32:self.image_size-32,:] =0.0 
 
-		self.lr = tf.compat.v1.placeholder(tf.float32, shape=[])
+		# self.lr = tf.compat.v1.placeholder(tf.float32, shape=[])
+		self.lr = tf.keras.Input(shape=(), batch_size=self.batchsize, name="lr")
 		
-		self.is_training = tf.compat.v1.placeholder(tf.bool, name="istraining")
+		# self.is_training = tf.compat.v1.placeholder(tf.bool, name="istraining")
+		self.is_training = tf.keras.Input(shape=(), batch_size=self.batchsize, name="istraining", dtype=tf.bool)
 
 
 		if self.train_seg:
