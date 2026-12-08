@@ -153,15 +153,15 @@ class Sat2GraphDataLoader():
 	def loadtile(self, ind):
 		
 		try:
-			# sat_img = scipy.ndimage.imread(self.folder + "/region_%d_sat.png" % ind).astype(np.float)
-			sat_img = imageio.imread(self.folder + "/region_%d_sat.png" % ind).astype(np.float)
+			# sat_img = scipy.ndimage.imread(self.folder + "/region_%d_sat.png" % ind).astype(np.float32)
+			sat_img = imageio.imread(self.folder + "/region_%d_sat.png" % ind).astype(np.float32)
 		except:
-			# sat_img = scipy.ndimage.imread(self.folder + "/region_%d_sat.jpg" % ind).astype(np.float)
-			sat_img = imageio.imread(self.folder + "/region_%d_sat.jpg" % ind).astype(np.float)
+			# sat_img = scipy.ndimage.imread(self.folder + "/region_%d_sat.jpg" % ind).astype(np.float32)
+			sat_img = imageio.imread(self.folder + "/region_%d_sat.jpg" % ind).astype(np.float32)
 					
 		max_v = np.amax(sat_img) + 0.0001 
 
-		sat_img = (sat_img.astype(np.float)/ max_v - 0.5) * 0.9 
+		sat_img = (sat_img.astype(np.float32)/ max_v - 0.5) * 0.9 
 
 		sat_img = sat_img.reshape((1,self.dataset_image_size,self.dataset_image_size,3))
 
@@ -291,8 +291,8 @@ class Sat2GraphDataLoader():
 				self.rotmask[i,:,:] = rotmask
 
 
-			self.tiles_input[i,:,:,:] = sat_img.astype(np.float)/ max_v - 0.5
-			self.tiles_gt_seg[i,:,:,0] = gt_seg.astype(np.float)/255.0 - 0.5
+			self.tiles_input[i,:,:,:] = sat_img.astype(np.float32)/ max_v - 0.5
+			self.tiles_gt_seg[i,:,:,0] = gt_seg.astype(np.float32)/255.0 - 0.5
 			
 			
 			r = 1
