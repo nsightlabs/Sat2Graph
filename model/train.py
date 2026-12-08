@@ -5,6 +5,7 @@ from subprocess import Popen
 import numpy as np 
 from time import time 
 import tensorflow as tf 
+tf.compat.v1.disable_eager_execution()
 from decoder import DecodeAndVis 
 from PIL import Image 
 import sys   
