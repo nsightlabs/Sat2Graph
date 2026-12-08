@@ -177,7 +177,7 @@ class Sat2GraphDataLoader():
 		tiles_vector[:,:,:,1::2] = 1
 	
 		try:
-			neighbors = pickle.load(open(self.folder + "/region_%d_refine_gt_graph.p" % ind))
+			neighbors = pickle.load(open(self.folder + "/region_%d_refine_gt_graph.p" % ind, "rb"))
 			neighbors = neighbor_to_integer(neighbors)
 
 			if self.transpose:
@@ -266,7 +266,7 @@ class Sat2GraphDataLoader():
 			
 
 
-			neighbors = pickle.load(open(self.folder + "/region_%d_refine_gt_graph.p" % ind), encoding="latin1")
+			neighbors = pickle.load(open(self.folder + "/region_%d_refine_gt_graph.p" % ind, "rb"))
 			neighbors = neighbor_to_integer(neighbors)
 
 			if self.transpose:
