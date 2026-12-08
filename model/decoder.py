@@ -31,7 +31,7 @@ def graph_refine(graph, isolated_thr = 150, spurs_thr = 30, three_edge_loop_thr 
 	gid = 0 
 	grouping = {}
 
-	for k, v in neighbors.iteritems():
+	for k, v in neighbors.items():
 		if k not in grouping:
 			# start a search 
 
