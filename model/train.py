@@ -336,7 +336,8 @@ with tf.compat.v1.Session(config=tf.compat.v1.ConfigProto(gpu_options=gpu_option
 		t_train += time() - t0 			
 
 		if step % 10 == 0:
-			sys.stdout.write("\rbatch:%d "%step + ">>" * ((step - (step/200)*200)/10) + "--" * (((step/200+1)*200-step)/10))
+			# sys.stdout.write("\rbatch:%d "%step + ">>" * ((step - (step/200)*200)/10) + "--" * (((step/200+1)*200-step)/10))
+			sys.stdout.write("\rbatch:%d "%step + ">>" * ((step - (step//200)*200)//10) + "--" * (((step//200+1)*200-step)//10))
 			sys.stdout.flush()
 
 		if step > -1 and step % 200 == 0:
