@@ -112,10 +112,12 @@ with tf.compat.v1.Session(config=tf.compat.v1.ConfigProto(gpu_options=gpu_option
 		print("model recover", args.model_recover)
 		try:
 			model.restoreModel(args.model_recover)
-		except:
-			from tensorflow.python.tools.inspect_checkpoint import print_tensors_in_checkpoint_file
-			print_tensors_in_checkpoint_file(file_name=args.model_recover, tensor_name='', all_tensors=True)
-			exit()
+			print("Model restored successfully from", args.model_recover)
+		except Exception as e:
+			print("Error restoring model:", e)
+			# from tensorflow.python.tools.inspect_checkpoint import print_tensors_in_checkpoint_file
+			# print_tensors_in_checkpoint_file(file_name=args.model_recover, tensor_name='', all_tensors=True)
+			# exit()
 	writer = tf.compat.v1.summary.FileWriter(log_folder+"/"+run, sess.graph)
 
 	if args.spacenet == "":
