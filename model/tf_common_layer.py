@@ -7,7 +7,7 @@ from tf_slim import batch_norm
 
 
 # weight_regularizer = tf_contrib.layers.l2_regularizer(0.0001)
-weight_regularizer = tf.keras.regularizers.get('l2')(0.0001)
+weight_regularizer = tf.keras.regularizers.l2(0.0001)
 
 # for reuse 
 
