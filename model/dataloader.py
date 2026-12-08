@@ -8,6 +8,7 @@ import json
 import scipy.ndimage 
 import math 
 import cv2
+import imageio.v2 as imageio
 
 
 image_size = 256 
@@ -152,9 +153,11 @@ class Sat2GraphDataLoader():
 	def loadtile(self, ind):
 		
 		try:
-			sat_img = scipy.ndimage.imread(self.folder + "/region_%d_sat.png" % ind).astype(np.float)
+			# sat_img = scipy.ndimage.imread(self.folder + "/region_%d_sat.png" % ind).astype(np.float)
+			sat_img = imageio.imread(self.folder + "/region_%d_sat.png" % ind).astype(np.float)
 		except:
-			sat_img = scipy.ndimage.imread(self.folder + "/region_%d_sat.jpg" % ind).astype(np.float)
+			# sat_img = scipy.ndimage.imread(self.folder + "/region_%d_sat.jpg" % ind).astype(np.float)
+			sat_img = imageio.imread(self.folder + "/region_%d_sat.jpg" % ind).astype(np.float)
 					
 		max_v = np.amax(sat_img) + 0.0001 
 
