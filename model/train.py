@@ -74,6 +74,8 @@ parser.add_argument('-test_ids', nargs='+', type=int, default=[],
 					help='List of test IDs for testing mode')
 parser.add_argument('-n_imgs', type=int, default=180,
 					help='Number of images to use for training/testing')
+parser.add_argument('-split', action='store_true', dest='split',
+					help='Whether to split the dataset randomly', required =False, default=False)
 
 args = parser.parse_args()
 
@@ -131,18 +133,25 @@ with tf.compat.v1.Session(config=tf.compat.v1.ConfigProto(gpu_options=gpu_option
 		indrange_test = []
 		indrange_validation = []
 
-		for x in range(args.n_imgs):
-			if x % 10 < 8 :
-				indrange_train.append(x)
+		if args.split:
+				id_range = [x for x in range(args.n_imgs)]
+				import random
+				random.shuffle(id_range)
+				indrange_train, indrange_test, indrange_validation = id_range[:int(0.8*len(id_range))], id_range[int(0.8*len(id_range)):int(0.9*len(id_range))], id_range[int(0.9*len(id_range)):]
+    
+		else:
+			for x in range(args.n_imgs):
+				if x % 10 < 8 :
+					indrange_train.append(x)
 
-			if x % 10 == 9:
-				indrange_test.append(x)
+				if x % 10 == 9:
+					indrange_test.append(x)
 
-			if x % 20 == 18:
-				indrange_validation.append(x)
+				if x % 20 == 18:
+					indrange_validation.append(x)
 
-			if x % 20 == 8:
-				indrange_test.append(x)
+				if x % 20 == 8:
+					indrange_test.append(x)
     
 		if args.test_ids and args.mode == "test":
 			indrange_test = args.test_ids
