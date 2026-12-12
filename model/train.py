@@ -77,9 +77,9 @@ def split_dataset():
 	if args.test_ids and args.mode == "test":
 		test = args.test_ids
 
-	print("training set", train)
-	print("testing set", test)
-	print("validation set", val)
+	print("training set", len(train))
+	print("testing set", len(test))
+	print("validation set", len(val))
 	return train, test, val
 
 
@@ -148,7 +148,7 @@ def save_validation_images(index, input_sat, gt_seg, output):
 
 def train(model, indrange_train, indrange_validation):
 	loader_train = Sat2GraphDataLoader(osmdataset, indrange_train, imgsize=image_size,
-		preload_tiles=len(indrange_train), testing=False, random_mask=True,
+		preload_tiles=args.preload_tiles, testing=False, random_mask=True,
 		dataset_image_size=tile_size)
 	loader_train.preload()
 
