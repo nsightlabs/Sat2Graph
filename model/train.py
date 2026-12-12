@@ -179,6 +179,7 @@ def train(model, indrange_train, indrange_validation):
 
 		if step < 1 and args.model_recover is not None:
 			model.restoreModel(args.model_recover)
+            print("Model restored successfully from", args.model_recover)
 
 		t_train += time() - t0
 
