@@ -1,436 +1,252 @@
-from model import Sat2GraphModel
-from dataloader import Sat2GraphDataLoader as Sat2GraphDataLoaderOSM
-#from dataloader_spacenet import Sat2GraphDataLoader as Sat2GraphDataLoaderSpacenet
-from subprocess import Popen 
-import numpy as np 
-from time import time 
-import tensorflow as tf 
-from decoder import DecodeAndVis 
-from PIL import Image 
-import sys   
-import random 
-import json 
+"""Train, validate or test Sat2Graph on the 20-city dataset.
+
+Train:  python train.py -model_save tmp -instance_id test
+Test:   python train.py -model_save tmp -instance_id test -mode test -model_recover <path>
+"""
 import argparse
+import os
+import random
+import sys
+from datetime import datetime
+from time import time
 
+import numpy as np
+import tensorflow as tf
+from PIL import Image
 
-# This file supports training and testing Sat2Graph models on both the 20cities dataset and Spacenet dataset.  
-# 
-# -> Train Sat2Graph model on the 20cities dataset
-# time python train.py -model_save tmp -instance_id test -image_size 352
-# 
-# -> Train Sat2Graph model on the 20cities dataset from the pre-trained model
-# time python train.py -model_save tmp -instance_id test -image_size 352 -model_recover ../data/20citiesModel/model
-#
-# -> Test Sat2Graph model on the 20cities dataset
-# time python train.py -model_save tmp -instance_id test -image_size 352 -model_recover ../data/20citiesModel/model -mode test
-# 
+from decoder import DecodeAndVis
+from model import Sat2GraphModel
+from dataloader import Sat2GraphDataLoader
 
 parser = argparse.ArgumentParser()
-
-parser.add_argument('-model_save', action='store', dest='model_save', type=str,
-                    help='model save folder ', required =True)
-
-parser.add_argument('-instance_id', action='store', dest='instance_id', type=str,
-                    help='instance_id ', required =True)
-
-parser.add_argument('-model_recover', action='store', dest='model_recover', type=str,
-                    help='model recover ', required =False, default=None)
-
-
-parser.add_argument('-image_size', action='store', dest='image_size', type=int,
-                    help='instance_id ', required =False, default=256)
-
-parser.add_argument('-lr', action='store', dest='lr', type=float,
-                    help='learning rate', required =False, default=0.001)
-
-parser.add_argument('-lr_decay', action='store', dest='lr_decay', type=float,
-                    help='learning rate decay', required =False, default=0.5)
-
-parser.add_argument('-lr_decay_step', action='store', dest='lr_decay_step', type=int,
-                    help='learning rate decay step', required =False, default=50000)
-
-parser.add_argument('-init_step', action='store', dest='init_step', type=int,
-                    help='initial step size ', required =False, default=0)
-
-
-# parser.add_argument('-model_name', action='store', dest='model_name', type=str,
-#                     help='instance_id ', required =False, default="UNET_resnet")
-
-parser.add_argument('-resnet_step', action='store', dest='resnet_step', type=int,
-                    help='instance_id ', required =False, default=8)
-
-# parser.add_argument('-train_segmentation', action='store', dest='train_segmentation', type=bool,
-#                     help='train_segmentation', required =False, default=False)
-
-parser.add_argument('-spacenet', action='store', dest='spacenet', type=str,
-                    help='spacenet folder', required =False, default="")
-
-parser.add_argument('-channel', action='store', dest='channel', type=int,
-                    help='channel', required =False, default=12)
-
-parser.add_argument('-mode', action='store', dest='mode', type=str,
-                    help='mode [train][test][validate]', required =False, default="train")
-parser.add_argument('-test_ids', nargs='+', type=int, default=[],
-					help='List of test IDs for testing mode')
-parser.add_argument('-n_imgs', type=int, default=180,
-					help='Number of images to use for training/testing')
-parser.add_argument('-split', action='store_true', dest='split',
-					help='Whether to split the dataset randomly', required =False, default=False)
-
+parser.add_argument('-model_save', type=str, required=True, help='model save folder')
+parser.add_argument('-instance_id', type=str, required=True)
+parser.add_argument('-model_recover', type=str, default=None, help='weights to restore')
+parser.add_argument('-image_size', type=int, default=256, help='crop size')
+parser.add_argument('-tile_size', type=int, default=256, help='size of the source images')
+parser.add_argument('-lr', type=float, default=0.001)
+parser.add_argument('-lr_decay', type=float, default=0.5)
+parser.add_argument('-lr_decay_step', type=int, default=50000)
+parser.add_argument('-init_step', type=int, default=0)
+parser.add_argument('-resnet_step', type=int, default=8)
+parser.add_argument('-channel', type=int, default=12)
+parser.add_argument('-mode', type=str, default="train", choices=["train", "test", "validate"])
+parser.add_argument('-test_ids', nargs='+', type=int, default=[])
+parser.add_argument('-n_imgs', type=int, default=180)
+parser.add_argument('-split', action='store_true', help='random 80/10/10 split')
+parser.add_argument('-preload_tiles', type=int, default=64, help='training tiles held in memory')
+parser.add_argument('-reload_step', type=int, default=400, help='steps between reloads')
+parser.add_argument('-batch_size', type=int, default=2, help='batch size')
+parser.add_argument('-max_steps', type=int, default=300_002, help='maximum number of training steps')
 args = parser.parse_args()
-
 print(args)
 
-log_folder = "alllogs"
-
-from datetime import datetime
-instance_id = args.instance_id + "_" + str(args.image_size) + "_" + str(args.resnet_step) + "_" + "_channel%d" % args.channel
-run = "run-"+datetime.today().strftime('%Y-%m-%d-%H-%M-%S')+"-"+instance_id
-
+image_size = args.image_size
+tile_size = args.tile_size
+assert image_size % 32 == 0, "image size must be a multiple of 32"
+assert tile_size % 32 == 0, "tile size must be a multiple of 32"
+assert tile_size >= image_size, "tile size must be >= image size"
 
 osmdataset = "../data/20cities/"
-spacenetdataset = "../data/spacenet/"
-
-image_size = args.image_size
-
-batch_size = 2 # 352 * 352 
-
-# if args.image_size == 384:
-# 	batch_size = 4
-
-if args.mode != "train":
-	batch_size = 1
-
-validation_folder = "validation_" + instance_id 
-Popen("mkdir -p "+validation_folder, shell=True).wait()
-
-model_save_folder = args.model_save + instance_id + "/"
-
+log_folder = "alllogs"
 max_degree = 6
+channels = 2 + 4*max_degree + 2
+batch_size = args.batch_size if args.mode == "train" else 1
 
-Popen("mkdir -p %s" % model_save_folder, shell=True).wait()
+instance_id = "%s_%d_%d__channel%d" % (args.instance_id, image_size, args.resnet_step, args.channel)
+run = "run-" + datetime.today().strftime('%Y-%m-%d-%H-%M-%S') + "-" + instance_id
+validation_folder = "validation_" + instance_id
+model_save_folder = args.model_save + instance_id + "/"
+os.makedirs(validation_folder, exist_ok=True)
+os.makedirs(model_save_folder, exist_ok=True)
+
+
+def split_dataset():
+	if args.split:
+		ids = list(range(args.n_imgs))
+		# fixed seed so that train and test runs get the same split
+		random.Random(0).shuffle(ids)
+		a, b = int(0.8*len(ids)), int(0.9*len(ids))
+		train, test, val = ids[:a], ids[a:b], ids[b:]
+	else:
+		ids = range(args.n_imgs)
+		train = [x for x in ids if x % 10 < 8]
+		test = [x for x in ids if x % 10 == 9 or x % 20 == 8]
+		val = [x for x in ids if x % 20 == 18]
+
+	if args.test_ids and args.mode == "test":
+		test = args.test_ids
+
+	print("training set", train)
+	print("testing set", test)
+	print("validation set", val)
+	return train, test, val
+
+
+def predict_tiles(model, tiles):
+	loader = Sat2GraphDataLoader(osmdataset, [], imgsize=image_size, preload_tiles=1,
+		random_mask=False, testing=True, dataset_image_size=tile_size)
+
+	raw_folder = "rawoutputs_%s" % args.instance_id
+	os.makedirs(raw_folder, exist_ok=True)
+	os.makedirs("outputs", exist_ok=True)
+
+	# no padding needed when the tile is exactly one window
+	pad = 32 if tile_size > image_size else 0
+	padding = ((0,0), (pad,pad), (pad,pad), (0,0))
+	full = tile_size + 2*pad
+	last = full - image_size
+	positions = sorted(set(range(0, last+1, image_size//4)) | {last})
+
+	# trust the centre of each window more than its border
+	weights = np.ones((image_size, image_size, channels)) * 0.001
+	for border, w in ((32, 0.5), (56, 1.0), (88, 1.5)):
+		weights[border:image_size-border, border:image_size-border, :] = w
+
+	gt_seg = np.zeros((1, image_size, image_size, 1))
+
+	for tile_id in tiles:
+		t0 = time()
+		input_sat, gt_prob, gt_vector = loader.loadtile(tile_id)
+		sat_p = np.pad(input_sat, padding, 'constant')
+		prob_p = np.pad(gt_prob, padding, 'constant')
+		vec_p = np.pad(gt_vector, padding, 'constant')
+
+		output = np.zeros((full, full, channels))
+		mask = np.zeros((full, full, channels))
+
+		for x in positions:
+			for y in positions:
+				win = (slice(None), slice(x, x+image_size), slice(y, y+image_size))
+				_output = model.Evaluate(sat_p[win], prob_p[win], vec_p[win], gt_seg)[1]
+				output[x:x+image_size, y:y+image_size] += _output[0] * weights
+				mask[x:x+image_size, y:y+image_size] += weights
+
+		output = (output / mask)[pad:pad+tile_size, pad:pad+tile_size]
+
+		prefix = "outputs/region_%d" % tile_id
+		Image.fromarray((output[:,:,0] * 255).astype(np.uint8)).save(prefix + "_output_keypoints.png")
+		Image.fromarray(((input_sat[0] + 0.5) * 255).astype(np.uint8)).save(prefix + "_input.png")
+		DecodeAndVis(output, prefix + "_output", thr=0.05, edge_thr=0.05, snap=True, imagesize=tile_size)
+		np.save("%s/region_%d_output_raw" % (raw_folder, tile_id), output)
+		print("tile %d done in %.2f seconds" % (tile_id, time() - t0))
+
+
+def save_validation_images(index, input_sat, gt_seg, output):
+	prefix = "%s/tile%d_" % (validation_folder, index)
+
+	def save(array, name):
+		Image.fromarray(array.astype(np.uint8)).save(prefix + name + ".png")
+
+	save((input_sat + 0.5) * 255.0, "input_sat")
+	save((gt_seg[:,:,0] + 0.5) * 255.0, "gt_seg")
+	save(output[:,:,-2] * 255.0, "output_seg")
+	save(output[:,:,0] * 255.0, "output_keypoints")
+	DecodeAndVis(output[:,:,0:2 + 4*max_degree], prefix + "output_graph_0.01_snap.png",
+		thr=0.01, snap=True, imagesize=image_size)
+
+
+def train(model, indrange_train, indrange_validation):
+	loader_train = Sat2GraphDataLoader(osmdataset, indrange_train, imgsize=image_size,
+		preload_tiles=len(indrange_train), testing=False, random_mask=True,
+		dataset_image_size=tile_size)
+	loader_train.preload()
+
+	loader_val = Sat2GraphDataLoader(osmdataset, indrange_validation, imgsize=image_size,
+		preload_tiles=len(indrange_validation), random_mask=False, testing=True,
+		dataset_image_size=tile_size)
+	loader_val.preload()
+
+	# copy, because getBatch reuses its arrays
+	validation_data = []
+	for j in range(32 // batch_size):
+		validation_data.append([np.copy(a) for a in loader_val.getBatch(batch_size)])
+
+	step = args.init_step
+	lr = args.lr
+	sums = np.zeros(4)  # loss, prob, vector, seg
+	test_loss = 0
+	t_load, t_train, t_last = 0, 0, time()
+
+	while True:
+		t0 = time()
+		input_sat, gt_prob, gt_vector, gt_seg = loader_train.getBatch(batch_size)
+		t_load += time() - t0
+
+		t0 = time()
+		loss, grad_max, prob_loss, vector_loss, seg_loss, _ = model.Train(input_sat, gt_prob, gt_vector, gt_seg, lr)
+		sums += [loss, prob_loss, vector_loss, seg_loss]
+
+		if step < 1 and args.model_recover is not None:
+			model.restoreModel(args.model_recover)
+
+		t_train += time() - t0
+
+		if step % 10 == 0:
+			done = (step % 200) // 10
+			sys.stdout.write("\rbatch:%d " % step + ">>" * done + "--" * (20 - done))
+			sys.stdout.flush()
+
+		if step % 200 == 0:
+			if step % 1000 == 0 or step < 1000:
+				test_loss = 0
+				save_images = step < 1000 or step == 1000 or step % 2000 == 0
+
+				for j, (sat, prob, vector, seg) in enumerate(validation_data):
+					_test_loss, output = model.Evaluate(sat, prob, vector, seg)
+					test_loss += _test_loss
+
+					if save_images:
+						for k in range(batch_size):
+							save_validation_images(j*batch_size + k, sat[k], seg[k], output[k])
+
+				test_loss /= len(validation_data)
+
+			avg = sums / 200.0
+			print("")
+			print("step", step, "loss", avg[0], "test_loss", test_loss, "prob_loss", avg[1],
+				"vector_loss", avg[2], "seg_loss", avg[3])
+			sums[:] = 0
+
+		if step > 0 and step % args.reload_step == 0:
+			t0 = time()
+			loader_train.preload()
+			t_load += time() - t0
+
+		if step > 0 and step % 2000 == 0:
+			print(time() - t_last, t_load, t_train)
+			t_load, t_train, t_last = 0, 0, time()
+
+		if step > 0 and step % 10000 == 0:
+			model.saveModel(model_save_folder + "model%d" % step)
+
+		if step > 0 and step % args.lr_decay_step == 0:
+			lr *= args.lr_decay
+
+		step += 1
+		if step == args.max_steps:
+			break
+
 
 gpu_options = tf.compat.v1.GPUOptions(per_process_gpu_memory_fraction=0.95)
 with tf.compat.v1.Session(config=tf.compat.v1.ConfigProto(gpu_options=gpu_options)) as sess:
-	model = Sat2GraphModel(sess, image_size=image_size, resnet_step = args.resnet_step, batchsize = batch_size, channel = args.channel, mode = args.mode)
-	
+	model = Sat2GraphModel(sess, image_size=image_size, resnet_step=args.resnet_step, 
+                        batchsize=batch_size, channel=args.channel, mode=args.mode)
+
 	if args.model_recover is not None:
 		print("model recover", args.model_recover)
 		try:
 			model.restoreModel(args.model_recover)
 			print("Model restored successfully from", args.model_recover)
 		except Exception as e:
-			print("Error restoring model:", e)
-			# from tensorflow.python.tools.inspect_checkpoint import print_tensors_in_checkpoint_file
-			# print_tensors_in_checkpoint_file(file_name=args.model_recover, tensor_name='', all_tensors=True)
-			exit()
-	writer = tf.compat.v1.summary.FileWriter(log_folder+"/"+run, sess.graph)
+			sys.exit("Error restoring model: %s" % e)
 
-	if args.spacenet == "":
-		print("Use the 20-city datasets")
-		# dataset partition
-		indrange_train = []
-		indrange_test = []
-		indrange_validation = []
+	writer = tf.compat.v1.summary.FileWriter(log_folder + "/" + run, sess.graph)
 
-		if args.split:
-				id_range = [x for x in range(args.n_imgs)]
-				import random
-				random.shuffle(id_range)
-				indrange_train, indrange_test, indrange_validation = id_range[:int(0.8*len(id_range))], id_range[int(0.8*len(id_range)):int(0.9*len(id_range))], id_range[int(0.9*len(id_range)):]
-    
-		else:
-			for x in range(args.n_imgs):
-				if x % 10 < 8 :
-					indrange_train.append(x)
+	indrange_train, indrange_test, indrange_validation = split_dataset()
 
-				if x % 10 == 9:
-					indrange_test.append(x)
-
-				if x % 20 == 18:
-					indrange_validation.append(x)
-
-				if x % 20 == 8:
-					indrange_test.append(x)
-    
-		if args.test_ids and args.mode == "test":
-			indrange_test = args.test_ids
-   
-		print("training set", indrange_train)
-		print("testing set", indrange_test)
-		print("validation set", indrange_validation)
-		
-
-		if args.mode == "train":
-			dataloader_train = Sat2GraphDataLoaderOSM(osmdataset, indrange_train, imgsize = image_size, preload_tiles = 4, testing = False, random_mask=True)
-			dataloader_train.preload(num=1024)
-
-			dataloader_test = Sat2GraphDataLoaderOSM(osmdataset, indrange_validation, imgsize = image_size, preload_tiles = len(indrange_validation), random_mask=False, testing=True)
-			dataloader_test.preload(num=128)
-
-
-		else:
-			dataloader = Sat2GraphDataLoaderOSM(osmdataset, [], imgsize = image_size, preload_tiles = 1, random_mask=False)
-
-			tiles = indrange_test
-			if args.mode == "validate":
-				tiles = indrange_validation
-			
-			Popen("mkdir -p rawoutputs_%s" % (args.instance_id), shell=True).wait()
-			Popen("mkdir -p outputs", shell=True).wait() 
-
-			for tile_id in tiles:
-				t0 = time()
-
-				input_sat, gt_prob, gt_vector = dataloader.loadtile(tile_id)
-				#print(np.shape(input_sat))
-				gt_seg = np.zeros((1,image_size,image_size,1))
-			
-
-				gt_imagegraph = np.zeros((2048,2048,26))
-
-				gt_imagegraph[:,:,0:2] = gt_prob[0,:,:,0:2]
-				for k in range(max_degree):
-					gt_imagegraph[:,:,2+k*4:2+k*4+2] = gt_prob[0,:,:,2+k*2:2+k*2+2]
-					gt_imagegraph[:,:,2+k*4+2:2+k*4+4] = gt_vector[0,:,:,k*2:k*2+2]
-
-				x, y = 0, 0 
-
-				output = np.zeros((2048+64, 2048+64, 2+4*6 + 2))
-
-				mask = np.ones((2048+64,2048+64, 2+4*6 + 2)) * 0.001
-				weights = np.ones((image_size,image_size, 2+4*6 + 2)) * 0.001 
-				weights[32:image_size-32,32:image_size-32, :] = 0.5 
-				weights[56:image_size-56,56:image_size-56, :] = 1.0 
-				weights[88:image_size-88,88:image_size-88, :] = 1.5 
-				
-				input_sat = np.pad(input_sat, ((0,0),(32,32),(32,32),(0,0)), 'constant')
-				gt_vector = np.pad(gt_vector, ((0,0),(32,32),(32,32),(0,0)), 'constant')
-				gt_prob = np.pad(gt_prob,((0,0),(32,32),(32,32),(0,0)), 'constant')
-				
-				for x in range(0,352*6-176-88,176//2):
-					
-					progress = x//88
-
-					sys.stdout.write("\rProcessing Tile %d ...  "%tile_id + ">>" * progress + "--" * (20-progress))
-					sys.stdout.flush()
-
-					for y in range(0,352*6-176-88,176//2):
-
-						alloutputs  = model.Evaluate(input_sat[:,x:x+image_size, y:y+image_size,:], gt_prob[:,x:x+image_size, y:y+image_size,:], gt_vector[:,x:x+image_size, y:y+image_size,:], gt_seg)
-						_output = alloutputs[1]
-					
-						mask[x:x+image_size, y:y+image_size, :] += weights
-						output[x:x+image_size, y:y+image_size,:] += np.multiply(_output[0,:,:,:], weights)
-
-
-				output = np.divide(output, mask)
-
-				output = output[32:2048+32,32:2048+32,:]
-				input_sat = input_sat[:,32:2048+32,32:2048+32,:]
-
-				output_keypoints_img = (output[:,:,0] * 255.0).reshape((2048,2048)).astype(np.uint8)
-				Image.fromarray(output_keypoints_img).save("outputs/region_%d_output_keypoints.png" % tile_id)
-
-				input_sat_img = ((input_sat[0,:,:,:]+0.5) * 255.0).reshape((2048,2048,3)).astype(np.uint8)
-				Image.fromarray(input_sat_img).save("outputs/region_%d_input.png" % tile_id)
-
-				DecodeAndVis(output, "outputs/region_%d_output" % (tile_id), thr=0.05, edge_thr = 0.05, snap=True, imagesize = 2048)
-							
-				np.save("rawoutputs_%s/region_%d_output_raw" % (args.instance_id, tile_id), output)
-									
-				print(" done!  time: %.2f seconds"%(time() - t0))
-
-			exit()
-
+	if args.mode == "train":
+		train(model, indrange_train, indrange_validation)
 	else:
-		# CLEANING UP ... 
-		pass
-
-		# print("train with spacenet", args.spacenet)
-
-		# datasplit = json.load(open(args.spacenet + "/dataset.json", "r"))
-		# indrange_train = datasplit["train"]
-		# indrange_test = datasplit["test"]
-		# indrange_validation = datasplit["validation"]
-
-		# if args.mode == "train":
-
-		# 	dataloader_train = HGGDataLoaderSpacenet(args.spacenet, indrange_train, imgsize = image_size, preload_tiles = 100, loadseg = train_seg, load_rgb_image = use_SAT,random_mask=False if args.noda else True, dataset_image_size=400)
-		# 	dataloader_train.preload(num=1024)
-
-		# 	dataloader_test = HGGDataLoaderSpacenet(args.spacenet, indrange_validation, imgsize = image_size, preload_tiles = 100, loadseg = train_seg, load_rgb_image = use_SAT, random_mask=False,dataset_image_size=400)
-		# 	dataloader_test.preload(num=128)
-
-		# else:
-		# 	dataloader = HGGDataLoaderSpacenet(args.spacenet, [], imgsize = image_size, preload_tiles = 1, loadseg = train_seg, load_rgb_image = use_SAT,random_mask=False, testing=True, dataset_image_size=400)
-
-		# 	t0 = time()
-		# 	cc = 0
-
-		# 	Popen("mkdir -p /data/songtao/RoadMaster/rawoutputs_%s" % (args.instance_id), shell=True).wait()
-
-
-		# 	for prefix in indrange_test:
-				
-		# 		dataloader.preload(num=1, FixIndrange=[prefix])
-
-		# 		input_sat, gt_prob, gt_vector, gt_seg, gan_noisy, gt_angle = dataloader.getBatch(1, get_angle = True)
-
-		# 		if args.train_segmentation:
-		# 			alloutputs = model.EvaluateSegmentation(input_sat, gt_prob, gt_vector, gt_seg, input_angle_gt = gt_angle)
-		# 			output = alloutputs[1][0,:,:,:]
-								
-		# 			output_img = (output[:,:,0] * 255.0).reshape((352, 352)).astype(np.uint8)
-		# 			Image.fromarray(output_img).save("/data/songtao/RoadMaster/rawoutputs_%s/%s_seg.png" % (args.instance_id, prefix))
-
-		# 		else:
-		# 			alloutputs  = model.Evaluate(input_sat, gt_prob, gt_vector, gt_seg)
-
-		# 			_output = alloutputs[1]
-		# 			output = _output[0,:,:,:]
-
-		# 			ethr = thr = "0.01"
-
-		# 			np.save("/data/songtao/RoadMaster/rawoutputs_%s/%s_output_raw" % (args.instance_id, prefix), output)
-
-
-		# 		print(cc, len(indrange_test),prefix, time() - t0)
-		# 		t0 = time()
-		# 		cc += 1	
-
-
-		# 	exit()
-
-
-	validation_data = []
-
-	test_size = 32
-
-	for j in range(test_size//batch_size):
-		input_sat, gt_prob, gt_vector, gt_seg= dataloader_test.getBatch(batch_size)
-		validation_data.append([np.copy(input_sat), np.copy(gt_prob), np.copy(gt_vector), np.copy(gt_seg)])
-
-
-	step = args.init_step
-	lr = args.lr
-	sum_loss = 0 
-
-	gt_imagegraph = np.zeros((batch_size, image_size, image_size, 2 + 4*max_degree))
-
-
-	t_load = 0 
-	t_last = time() 
-	t_train = 0 
-
-	test_loss = 0
-	
-	sum_prob_loss = 0
-	sum_vector_loss = 0
-	sum_seg_loss = 0 
-
-	while True:
-		t0 = time()
-		input_sat, gt_prob, gt_vector, gt_seg = dataloader_train.getBatch(batch_size)
-		t_load += time() - t0 
-		
-		t0 = time()
-
-		loss, grad_max, prob_loss, vector_loss,seg_loss, _ = model.Train(input_sat, gt_prob, gt_vector, gt_seg, lr)
-
-		sum_loss += loss
-
-		sum_prob_loss += prob_loss
-		sum_vector_loss += vector_loss
-		sum_seg_loss += seg_loss
-
-		if step < 1:
-			if args.model_recover is not None:
-				print("load model ", args.model_recover)
-				model.restoreModel(args.model_recover)
-
-		t_train += time() - t0 			
-
-		if step % 10 == 0:
-			# sys.stdout.write("\rbatch:%d "%step + ">>" * ((step - (step/200)*200)/10) + "--" * (((step/200+1)*200-step)/10))
-			sys.stdout.write("\rbatch:%d "%step + ">>" * ((step - (step//200)*200)//10) + "--" * (((step//200+1)*200-step)//10))
-			sys.stdout.flush()
-
-		if step > -1 and step % 200 == 0:
-			sum_loss /= 200
-			
-			if step % 1000 == 0 or (step < 1000 and step % 200 == 0):
-				test_loss = 0
-
-				for j in range(-1,test_size//batch_size):
-					if j >= 0:
-						input_sat, gt_prob, gt_vector, gt_seg = validation_data[j][0], validation_data[j][1], validation_data[j][2], validation_data[j][3]
-					if j == 0:
-						test_loss = 0
-						test_gan_loss = 0
-
-					gt_imagegraph[:,:,:,0:2] = gt_prob[:,:,:,0:2]
-					for k in range(max_degree):
-						gt_imagegraph[:,:,:,2+k*4:2+k*4+2] = gt_prob[:,:,:,2+k*2:2+k*2+2]
-						gt_imagegraph[:,:,:,2+k*4+2:2+k*4+4] = gt_vector[:,:,:,k*2:k*2+2]
-
-					_test_loss, output = model.Evaluate(input_sat, gt_prob, gt_vector, gt_seg)
-
-					test_loss += _test_loss
-
-					if step == 1000 or step % 2000 == 0 or (step < 1000 and step % 200 == 0):
-						for k in range(batch_size):
-							
-							input_sat_img = ((input_sat[k,:,:,:] + 0.5) * 255.0).reshape((image_size,image_size,3)).astype(np.uint8)
-
-							# segmentation output (joint training)
-							output_img = (output[k,:,:,-2] * 255.0).reshape((image_size,image_size)).astype(np.uint8)
-							Image.fromarray(output_img).save(validation_folder+"/tile%d_output_seg.png" % (j*batch_size+k))
-							Image.fromarray(((gt_seg[k,:,:,0] + 0.5) * 255.0).reshape((image_size, image_size)).astype(np.uint8)).save(validation_folder+"/tile%d_gt_seg.png" % (j*batch_size+k))
-
-							# keypoints 
-							output_keypoints_img = (output[k,:,:,0] * 255.0).reshape((image_size,image_size)).astype(np.uint8)
-							Image.fromarray(output_keypoints_img).save(validation_folder+"/tile%d_output_keypoints.png" % (j*batch_size+k))
-
-							# input satellite
-							Image.fromarray(input_sat_img).save(validation_folder+"/tile%d_input_sat.png" % (j*batch_size+k))
-								
-							# todo 			
-							#ImageGraphVis(output[k,:,:,0:2 + 4*max_degree].reshape((image_size, image_size, 2 + 4*max_degree )), validation_folder+"/tile%d_output_graph_0.01.png" % (j*batch_size+k), thr=0.01, imagesize = image_size)
-							DecodeAndVis(output[k,:,:,0:2 + 4*max_degree].reshape((image_size, image_size, 2 + 4*max_degree )), validation_folder+"/tile%d_output_graph_0.01_snap.png" % (j*batch_size+k), thr=0.01, snap=True, imagesize = image_size)
-							#ImageGraphVis(gt_imagegraph[k,:,:,:].reshape((image_size, image_size, 2 + 4*max_degree )), validation_folder+"/tile%d_output_graph_gt.png" % (j*batch_size+k), thr=0.5, imagesize = image_size)
-
-
-				test_loss /= test_size/batch_size
-				
-			print("")
-			print("step", step, "loss", sum_loss, "test_loss", test_loss, "prob_loss", sum_prob_loss/200.0, "vector_loss", sum_vector_loss/200.0, "seg_loss", sum_seg_loss/200.0)
-			
-
-			sum_prob_loss = 0
-			sum_vector_loss = 0
-			sum_seg_loss = 0
-			sum_loss = 0 
-
-
-		if step > 0 and step % 400 == 0:
-			dataloader_train.preload(num=1024)
-
-
-
-		if step > 0 and step %2000 == 0:
-			
-			print(time() - t_last, t_load, t_train)
-			t_last = time() 
-			t_load = 0 
-			t_train = 0 
-
-		if step > 0 and (step % 10000 == 0):
-			model.saveModel(model_save_folder + "model%d" % step)
-
-		if step > 0 and step % args.lr_decay_step == 0:
-			lr = lr * args.lr_decay
-
-		step += 1
-		if step == 300000+2:
-			break 
+		tiles = indrange_validation if args.mode == "validate" else indrange_test
+		predict_tiles(model, tiles)
