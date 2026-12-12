@@ -179,7 +179,7 @@ def train(model, indrange_train, indrange_validation):
 
 		if step < 1 and args.model_recover is not None:
 			model.restoreModel(args.model_recover)
-            print("Model restored successfully from", args.model_recover)
+			print("Model restored successfully from", args.model_recover)
 
 		t_train += time() - t0
 
@@ -232,7 +232,7 @@ def train(model, indrange_train, indrange_validation):
 gpu_options = tf.compat.v1.GPUOptions(per_process_gpu_memory_fraction=0.95)
 with tf.compat.v1.Session(config=tf.compat.v1.ConfigProto(gpu_options=gpu_options)) as sess:
 	model = Sat2GraphModel(sess, image_size=image_size, resnet_step=args.resnet_step, 
-                        batchsize=batch_size, channel=args.channel, mode=args.mode)
+						batchsize=batch_size, channel=args.channel, mode=args.mode)
 
 	if args.model_recover is not None:
 		print("model recover", args.model_recover)
